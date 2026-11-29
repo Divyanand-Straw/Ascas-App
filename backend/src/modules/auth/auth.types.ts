@@ -74,6 +74,40 @@ export const serializeDateOfBirth = (
   return dateOfBirth.toISOString().slice(0, 10);
 };
 
+export const isCompletedPatientProfile = (
+  profile: PatientProfile | null | undefined
+): profile is PatientProfile => {
+  return Boolean(
+    profile &&
+      profile.id &&
+      profile.userId &&
+      typeof profile.firstName === 'string' &&
+      profile.firstName.trim().length > 0 &&
+      typeof profile.lastName === 'string' &&
+      profile.lastName.trim().length > 0
+  );
+};
+
+export const serializePatientProfile = (
+  profile: PatientProfile | null | undefined
+): NonNullable<AuthSession['profile']> | null => {
+  if (!isCompletedPatientProfile(profile)) {
+    return null;
+  }
+  return {
+    id: profile.id,
+    userId: profile.userId,
+    firstName: profile.firstName.trim(),
+    lastName: profile.lastName.trim(),
+    dob: serializeDateOfBirth(profile.dob),
+    gender: profile.gender ?? null,
+    emergencyContact: profile.emergencyContact ?? null,
+    clinicMrn: profile.clinicMrn ?? null,
+    preferredLanguage: profile.preferredLanguage,
+    linkingStatus: profile.linkingStatus,
+  };
+};
+
 export interface OtpChallenge {
   id: string;
   phone: string;

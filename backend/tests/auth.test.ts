@@ -185,6 +185,52 @@ describe('ASCAS Phase 1 Backend Phone OTP Authentication Tests', () => {
     assert.equal(session.profile?.lastName, 'Sharma');
   });
 
+  it('should safely handle returning patient without a profile (hasCompletedProfile = false, profile = null)', async () => {
+    const phone = '+919876543299';
+    const user = await userRepo.create({ phone, role: 'PATIENT', status: 'ACTIVE' });
+
+    const sendResult = await authService.sendOtp(phone, 'LOGIN', '192.168.1.1');
+    const sentOtp = smsProvider.sentMessages[0].otp;
+
+    const session = await authService.verifyOtp(
+      sendResult.challengeId,
+      phone,
+      'LOGIN',
+      sentOtp
+    );
+
+    assert.equal(session.user.id, user.id);
+    assert.equal(session.isNewUser, false);
+    assert.equal(session.hasCompletedProfile, false);
+    assert.equal(session.profile, null);
+  });
+
+  it('should safely handle returning patient with an incomplete profile (whitespace names) (hasCompletedProfile = false, profile = null)', async () => {
+    const phone = '+919876543298';
+    const user = await userRepo.create({ phone, role: 'PATIENT', status: 'ACTIVE' });
+    await profileRepo.create({
+      userId: user.id,
+      firstName: '   ',
+      lastName: '',
+      preferredLanguage: 'en',
+    });
+
+    const sendResult = await authService.sendOtp(phone, 'LOGIN', '192.168.1.1');
+    const sentOtp = smsProvider.sentMessages[0].otp;
+
+    const session = await authService.verifyOtp(
+      sendResult.challengeId,
+      phone,
+      'LOGIN',
+      sentOtp
+    );
+
+    assert.equal(session.user.id, user.id);
+    assert.equal(session.isNewUser, false);
+    assert.equal(session.hasCompletedProfile, false);
+    assert.equal(session.profile, null);
+  });
+
   it('keeps LINKED_MEMBER users ineligible while preserving their mobile OTP session', async () => {
     const phone = '+919876500100';
     const request = await authService.sendOtp(phone, 'LINKED_MEMBER');

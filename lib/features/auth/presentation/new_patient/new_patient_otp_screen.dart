@@ -222,7 +222,9 @@ class _NewPatientOtpScreenState extends State<NewPatientOtpScreen> {
 
       if (!mounted) return;
 
-      if (session.hasCompletedProfile && session.profile != null) {
+      if (session.hasCompletedProfile &&
+          session.profile != null &&
+          session.profile!.fullName.trim().isNotEmpty) {
         // Patient has existing profile -> navigate to Dashboard
         Navigator.pushAndRemoveUntil(
           context,

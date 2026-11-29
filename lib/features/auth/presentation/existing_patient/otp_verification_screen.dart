@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../dashboard/presentation/dashboard_screen.dart';
 import '../../data/models/auth_models.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../new_patient/patient_details_screen.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String mobileNumber;
@@ -207,21 +208,35 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
       if (!mounted) return;
 
       final profile = session.profile;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DashboardScreen(
-            patientName: profile?.fullName ?? 'Patient',
-            mobileNumber: session.user.phone,
-            email: session.user.email ?? '',
-            dateOfBirth: profile?.dob ?? '',
-            preferredLanguage: profile?.preferredLanguage ?? '',
-            patientId: profile?.clinicMrn ?? '',
-            accountId: session.user.id,
+      if (session.hasCompletedProfile &&
+          profile != null &&
+          profile.fullName.trim().isNotEmpty) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DashboardScreen(
+              patientName: profile.fullName,
+              mobileNumber: session.user.phone,
+              email: session.user.email ?? '',
+              dateOfBirth: profile.dob ?? '',
+              preferredLanguage: profile.preferredLanguage,
+              patientId: profile.clinicMrn ?? '',
+              accountId: session.user.id,
+            ),
           ),
-        ),
-        (route) => false,
-      );
+          (route) => false,
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PatientDetailsScreen(
+              mobileNumber: session.user.phone,
+              email: session.user.email ?? '',
+            ),
+          ),
+        );
+      }
     } on ApiError catch (e) {
       if (!mounted) return;
 

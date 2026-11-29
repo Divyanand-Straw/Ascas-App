@@ -14,6 +14,7 @@ import 'forgot_password/forgot_password_screen.dart';
 import 'existing_patient/otp_verification_screen.dart';
 import 'patient_type_screen.dart';
 import 'developer_email_otp_testing_screen.dart';
+import 'new_patient/patient_details_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthRepository? authRepository;
@@ -146,21 +147,35 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       if (!mounted) return;
       final profile = session.profile;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(
-          builder: (_) => DashboardScreen(
-            patientName: profile?.fullName ?? 'Patient',
-            mobileNumber: session.user.phone,
-            email: session.user.email ?? '',
-            dateOfBirth: profile?.dob ?? '',
-            preferredLanguage: profile?.preferredLanguage ?? '',
-            patientId: profile?.clinicMrn ?? '',
-            accountId: session.user.id,
+      if (session.hasCompletedProfile &&
+          profile != null &&
+          profile.fullName.trim().isNotEmpty) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => DashboardScreen(
+              patientName: profile.fullName,
+              mobileNumber: session.user.phone,
+              email: session.user.email ?? '',
+              dateOfBirth: profile.dob ?? '',
+              preferredLanguage: profile.preferredLanguage,
+              patientId: profile.clinicMrn ?? '',
+              accountId: session.user.id,
+            ),
           ),
-        ),
-        (_) => false,
-      );
+          (_) => false,
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PatientDetailsScreen(
+              mobileNumber: session.user.phone,
+              email: session.user.email ?? '',
+            ),
+          ),
+        );
+      }
     } on ApiError catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

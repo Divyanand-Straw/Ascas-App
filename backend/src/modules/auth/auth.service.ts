@@ -17,6 +17,8 @@ import {
   TokenPayload,
   PreferredLanguage,
   serializeDateOfBirth,
+  isCompletedPatientProfile,
+  serializePatientProfile,
 } from './auth.types';
 import {
   AppError,
@@ -465,10 +467,15 @@ export class AuthService {
     if (!profileLoaded) {
       profile = await this.profileRepo.findByUserId(user.id);
     }
-    const hasCompletedProfile = Boolean(profile);
+    const hasCompletedProfile = isCompletedPatientProfile(profile);
 
     // Generate JWT access & refresh tokens
-    const tokens = await this.generateTokenPair(user, profile, deviceInfo, ipAddress);
+    const tokens = await this.generateTokenPair(
+      user,
+      hasCompletedProfile ? profile : null,
+      deviceInfo,
+      ipAddress
+    );
 
     return {
       user: {
@@ -478,20 +485,7 @@ export class AuthService {
         role: user.role,
         status: user.status,
       },
-      profile: profile
-        ? {
-            id: profile.id,
-            userId: profile.userId,
-            firstName: profile.firstName,
-            lastName: profile.lastName,
-            dob: serializeDateOfBirth(profile.dob),
-            gender: profile.gender,
-            emergencyContact: profile.emergencyContact,
-            clinicMrn: profile.clinicMrn,
-            preferredLanguage: profile.preferredLanguage,
-            linkingStatus: profile.linkingStatus as any,
-          }
-        : null,
+      profile: serializePatientProfile(profile),
       tokens,
       isNewUser,
       hasCompletedProfile,
@@ -511,6 +505,7 @@ export class AuthService {
       credentials.user.status !== 'ACTIVE' ||
       credentials.user.emailPasswordEligibility !== 'NEW_PATIENT_ELIGIBLE' ||
       !credentials.user.email ||
+      !credentials.user.emailVerifiedAt ||
       !credentials.passwordHash ||
       credentials.passwordHash !== expectedPasswordHash ||
       (await this.userRepo.isPartnerAccount(userId))
@@ -524,9 +519,10 @@ export class AuthService {
 
     const user = credentials.user;
     const profile = await this.profileRepo.findByUserId(user.id);
+    const hasCompletedProfile = isCompletedPatientProfile(profile);
     const tokens = await this.generateTokenPair(
       user,
-      profile,
+      hasCompletedProfile ? profile : null,
       deviceInfo,
       ipAddress,
       expectedPasswordHash
@@ -540,23 +536,10 @@ export class AuthService {
         role: user.role,
         status: user.status,
       },
-      profile: profile
-        ? {
-            id: profile.id,
-            userId: profile.userId,
-            firstName: profile.firstName,
-            lastName: profile.lastName,
-            dob: serializeDateOfBirth(profile.dob),
-            gender: profile.gender,
-            emergencyContact: profile.emergencyContact,
-            clinicMrn: profile.clinicMrn,
-            preferredLanguage: profile.preferredLanguage,
-            linkingStatus: profile.linkingStatus as any,
-          }
-        : null,
+      profile: serializePatientProfile(profile),
       tokens,
       isNewUser: false,
-      hasCompletedProfile: Boolean(profile),
+      hasCompletedProfile,
     };
   }
 
@@ -571,14 +554,14 @@ export class AuthService {
     ipAddress?: string,
     expectedPasswordHash?: string
   ): Promise<AuthTokens> {
-    const hasCompletedProfile = Boolean(profile);
+    const hasCompletedProfile = isCompletedPatientProfile(profile);
 
     const payload: TokenPayload = {
       sub: user.id,
       phone: user.phone,
       role: user.role,
       status: user.status,
-      profileId: profile?.id || null,
+      profileId: hasCompletedProfile ? (profile?.id || null) : null,
       hasCompletedProfile,
       tokenType: 'access',
     };
@@ -655,7 +638,7 @@ export class AuthService {
     }
 
     const profile = await this.profileRepo.findByUserId(user.id);
-    const hasCompletedProfile = Boolean(profile);
+    const hasCompletedProfile = isCompletedPatientProfile(profile);
 
     // Prepare new refresh token
     const newRawRefreshToken = crypto.randomBytes(32).toString('hex');
@@ -677,7 +660,7 @@ export class AuthService {
       phone: user.phone,
       role: user.role,
       status: user.status,
-      profileId: profile?.id || null,
+      profileId: hasCompletedProfile ? (profile?.id || null) : null,
       hasCompletedProfile,
       tokenType: 'access',
     };
@@ -779,11 +762,12 @@ export class AuthService {
     }
 
     const profile = await this.profileRepo.findByUserId(userId);
+    const hasCompletedProfile = isCompletedPatientProfile(profile);
 
     return {
       user,
-      profile,
-      hasCompletedProfile: Boolean(profile),
+      profile: hasCompletedProfile ? profile : null,
+      hasCompletedProfile,
     };
   }
 }
